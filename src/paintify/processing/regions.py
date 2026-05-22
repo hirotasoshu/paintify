@@ -66,17 +66,15 @@ class ConnectedComponentRegionProcessor:
         merged_colors = color_labels.copy()
         fill_context = RegionFillContext(lab_palette)
         for _ in range(max_iterations):
-            region_map = RegionMap(merged_regions, merged_colors)
-            regions = region_map.regions()
-            tiny = [region for region in regions if region.area < min_region_size]
-            if not tiny or len(regions) <= 1:
-                break
-            changed = fill_context.fill_removed_regions_from_nearest_kept_pixels(
-                region_map, {region.id for region in tiny}
+            compacted = self._merge_tiny_region_batch(
+                merged_regions,
+                merged_colors,
+                fill_context,
+                min_region_size,
             )
-            if not changed:
+            if compacted is None:
                 break
-            merged_regions, merged_colors, regions = region_map.compact()
+            merged_regions, merged_colors = compacted
         return RegionMap(merged_regions, merged_colors).compact()
 
     def enforce_max_regions(
@@ -93,6 +91,37 @@ class ConnectedComponentRegionProcessor:
             max_regions,
             max_iterations,
         )
+
+    def _merge_tiny_region_batch(
+        self,
+        merged_regions: np.ndarray,
+        merged_colors: np.ndarray,
+        fill_context: RegionFillContext,
+        min_region_size: int,
+    ) -> tuple[np.ndarray, np.ndarray] | None:
+        region_map, tiny = self._tiny_regions(merged_regions, merged_colors, min_region_size)
+        if not tiny:
+            return None
+        changed = fill_context.fill_removed_regions_from_nearest_kept_pixels(
+            region_map, {region.id for region in tiny}
+        )
+        if not changed:
+            return None
+        compacted_regions, compacted_colors, _regions = region_map.compact()
+        return compacted_regions, compacted_colors
+
+    @staticmethod
+    def _tiny_regions(
+        region_labels: np.ndarray,
+        color_labels: np.ndarray,
+        min_region_size: int,
+    ) -> tuple[RegionMap, list[Region]]:
+        region_map = RegionMap(region_labels, color_labels)
+        regions = region_map.regions()
+        if len(regions) <= 1:
+            return region_map, []
+        tiny = [region for region in regions if region.area < min_region_size]
+        return region_map, tiny
 
     @staticmethod
     def _cleanup_narrow_strip_run(color_labels: np.ndarray) -> np.ndarray:

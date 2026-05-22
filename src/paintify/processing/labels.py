@@ -5,20 +5,33 @@ import numpy as np
 
 from paintify.processing.region_table import Region
 
+COORDINATE_CENTER_OFFSET = 2.0
+
 
 @dataclass(frozen=True)
 class LabelPlacement:
     region_id: int
     color_index: int
-    x: int
-    y: int
+    column: int
+    row: int
+
+    @property
+    def x(self) -> int:  # noqa: WPS111 - public artifact coordinates use x/y.
+        return self.column
+
+    @property
+    def y(self) -> int:  # noqa: WPS111 - public artifact coordinates use x/y.
+        return self.row
 
 
 class DistanceTransformLabelPlacer:
     def place(self, region_labels: np.ndarray, regions: list[Region]) -> list[LabelPlacement]:
         placements: list[LabelPlacement] = []
         image_center = np.array(
-            [(region_labels.shape[0] - 1) / 2.0, (region_labels.shape[1] - 1) / 2.0]
+            [
+                (region_labels.shape[0] - 1) / COORDINATE_CENTER_OFFSET,
+                (region_labels.shape[1] - 1) / COORDINATE_CENTER_OFFSET,
+            ]
         )
         for region in regions:
             min_x, min_y, max_x, max_y = region.bbox
@@ -30,10 +43,13 @@ class DistanceTransformLabelPlacer:
             center_distances = np.linalg.norm(
                 global_candidates.astype(float) - image_center, axis=1
             )
-            y, x = global_candidates[int(np.argmin(center_distances))]
+            row, column = global_candidates[int(np.argmin(center_distances))]
             placements.append(
                 LabelPlacement(
-                    region_id=region.id, color_index=region.color_index, x=int(x), y=int(y)
+                    region_id=region.id,
+                    color_index=region.color_index,
+                    column=int(column),
+                    row=int(row),
                 )
             )
         return placements

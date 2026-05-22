@@ -5,7 +5,7 @@ import numpy as np
 
 
 class ImageInputError(ValueError):
-    pass
+    """Raised when an input path cannot be loaded as an image."""
 
 
 class OpenCvImageLoader:
@@ -16,7 +16,7 @@ class OpenCvImageLoader:
         image = cv2.cvtColor(image, cv2.COLOR_BGR2RGB)
         height, width = image.shape[:2]
         scale = min(max_size / width, max_size / height, 1.0)
-        if scale < 1.0:
+        if scale < 1:
             image = cv2.resize(
                 image,
                 (max(1, int(width * scale)), max(1, int(height * scale))),

@@ -5,6 +5,8 @@ import numpy as np
 from paintify.processing.color import rgb_to_lab
 from paintify.processing.palette import CustomPalette, PaletteEntryBuilder
 
+RGB_CHANNEL_MAX = 255
+
 
 class KMeansQuantizer:
     color_bin_bits = 2
@@ -24,7 +26,7 @@ class KMeansQuantizer:
             return_inverse=True,
             return_counts=True,
         )
-        custom_palette = CustomPalette.load(palette_file) if palette_file is not None else None
+        custom_palette = None if palette_file is None else CustomPalette.load(palette_file)
         effective_max_colors = max_colors
         if max_colors == -1:
             if custom_palette is None:
@@ -41,7 +43,7 @@ class KMeansQuantizer:
                 seed,
             )
 
-        centers_lab = rgb_to_lab(np.clip(centers, 0, 255).astype(np.uint8))
+        centers_lab = rgb_to_lab(np.clip(centers, 0, RGB_CHANNEL_MAX).astype(np.uint8))
         if custom_palette is not None:
             centers_lab = custom_palette.snap_lab_colors(centers_lab)
         snapped_palette = PaletteEntryBuilder(include_names=False).build(centers_lab)
@@ -68,17 +70,30 @@ class KMeansQuantizer:
         centers = self._initial_centers(points, cluster_count, seed)
         labels = np.zeros(points.shape[0], dtype=np.int32)
         for _ in range(iterations):
-            distances = np.linalg.norm(points[:, None, :] - centers[None, :, :], axis=2)
-            next_labels = np.argmin(distances, axis=1).astype(np.int32)
+            next_labels = self._closest_center_labels(points, centers)
             if np.array_equal(next_labels, labels):
                 break
             labels = next_labels
-            for index in range(centers.shape[0]):
-                member_mask = labels == index
-                members = points[member_mask]
-                if members.size > 0:
-                    centers[index] = np.average(members, axis=0, weights=weights[member_mask])
+            self._update_centers(centers, labels, points, weights)
         return labels, centers
+
+    @staticmethod
+    def _update_centers(
+        centers: np.ndarray,
+        labels: np.ndarray,
+        points: np.ndarray,
+        weights: np.ndarray,
+    ) -> None:
+        for index in range(centers.shape[0]):
+            member_mask = labels == index
+            members = points[member_mask]
+            if members.size > 0:
+                centers[index] = np.average(members, axis=0, weights=weights[member_mask])
+
+    @staticmethod
+    def _closest_center_labels(points: np.ndarray, centers: np.ndarray) -> np.ndarray:
+        distances = np.linalg.norm(points[:, None, :] - centers[None, :, :], axis=2)
+        return np.argmin(distances, axis=1).astype(np.int32)
 
     @staticmethod
     def _initial_centers(points: np.ndarray, cluster_count: int, seed: int) -> np.ndarray:

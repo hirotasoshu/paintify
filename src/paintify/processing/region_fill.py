@@ -8,12 +8,6 @@ class RegionFillContext:
     def __init__(self, lab_palette: np.ndarray) -> None:
         self.color_distances = self._palette_distances(lab_palette)
 
-    @staticmethod
-    def _palette_distances(lab_palette: np.ndarray) -> np.ndarray:
-        palette = lab_palette.astype(np.float32, copy=False)
-        diff = palette[:, None, :] - palette[None, :, :]
-        return np.linalg.norm(diff, axis=2)
-
     def fill_removed_regions_from_nearest_kept_pixels(
         self,
         region_map: RegionMap,
@@ -76,6 +70,12 @@ class RegionFillContext:
             best_color_distances[better] = candidate_color_distances[better]
             region_labels[ys[better], xs[better]] = nearest_regions[ys[better], xs[better]]
             color_labels[ys[better], xs[better]] = nearest_colors[ys[better], xs[better]]
+
+    @staticmethod
+    def _palette_distances(lab_palette: np.ndarray) -> np.ndarray:
+        palette = lab_palette.astype(np.float32, copy=False)
+        diff = palette[:, None, :] - palette[None, :, :]
+        return np.linalg.norm(diff, axis=2)
 
     @staticmethod
     def _nearest_source_values(
