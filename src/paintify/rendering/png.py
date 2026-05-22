@@ -7,12 +7,13 @@ from paintify.processing.labels import LabelPlacement
 from paintify.processing.palette import PaletteEntry
 from paintify.rendering.artifacts import OutputArtifact
 
+LABEL_FONT_SCALE = 0.25
+
 
 class PngPreviewRenderer:
     artifact_name = "preview.png"
 
-    def render(self, config: PaintifyConfig, document: PaintByNumbersDocument) -> OutputArtifact:
-        del config
+    def render(self, _config: PaintifyConfig, document: PaintByNumbersDocument) -> OutputArtifact:
         return OutputArtifact(
             self.artifact_name,
             self._render_png(
@@ -49,9 +50,9 @@ class PngPreviewRenderer:
             cv2.putText(
                 image,
                 text,
-                (placement.x * scale + 1, placement.y * scale + scale - 1),
+                (placement.column * scale + 1, placement.row * scale + scale - 1),
                 cv2.FONT_HERSHEY_SIMPLEX,
-                0.25,
+                LABEL_FONT_SCALE,
                 (0, 0, 0),
                 1,
                 cv2.LINE_AA,
