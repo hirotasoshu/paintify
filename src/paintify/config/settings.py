@@ -1,10 +1,11 @@
 from dataclasses import dataclass, field
 from pathlib import Path
+from types import MappingProxyType
 from typing import Final, TypedDict
 
 
 class SettingsError(ValueError):
-    pass
+    """Raised when CLI settings cannot be resolved into a valid config."""
 
 
 MIN_COLORS: Final = 2
@@ -27,23 +28,41 @@ class PaintifyConfig:
 
     def validated(self) -> "PaintifyConfig":
         if self.max_colors == ALL_PALETTE_COLORS:
-            if self.palette_file is None:
-                raise SettingsError("--colors -1 requires --palette-file")
+            self._validate_all_palette_colors()
             return self._validated_non_color_settings()
-        if self.max_colors < MIN_COLORS:
-            raise SettingsError("max_colors must be at least 2")
+        self._validate_max_colors()
         return self._validated_non_color_settings()
 
+    def _validate_all_palette_colors(self) -> None:
+        if self.palette_file is None:
+            raise SettingsError("--colors -1 requires --palette-file")
+
+    def _validate_max_colors(self) -> None:
+        if self.max_colors < MIN_COLORS:
+            raise SettingsError("max_colors must be at least 2")
+
     def _validated_non_color_settings(self) -> "PaintifyConfig":
+        self._validate_max_size()
+        self._validate_min_region_size()
+        self._validate_smooth_radius()
+        self._validate_max_regions()
+        return self
+
+    def _validate_max_size(self) -> None:
         if self.max_size < MIN_IMAGE_SIZE:
             raise SettingsError("max_size must be at least 8 pixels")
+
+    def _validate_min_region_size(self) -> None:
         if self.min_region_size < 1:
             raise SettingsError("min_region_size must be positive")
+
+    def _validate_smooth_radius(self) -> None:
         if self.smooth_radius < 0:
             raise SettingsError("smooth_radius must be non-negative")
+
+    def _validate_max_regions(self) -> None:
         if self.max_regions is not None and self.max_regions < 1:
             raise SettingsError("max_regions must be positive")
-        return self
 
 
 class PresetValues(TypedDict):
@@ -54,29 +73,31 @@ class PresetValues(TypedDict):
     max_regions: int
 
 
-PRESETS: dict[str, PresetValues] = {
-    "easy": {
-        "max_colors": 15,
-        "max_size": 768,
-        "min_region_size": 40,
-        "smooth_radius": 0.6,
-        "max_regions": 300,
-    },
-    "medium": {
-        "max_colors": 20,
-        "max_size": 1024,
-        "min_region_size": 20,
-        "smooth_radius": 0.4,
-        "max_regions": 700,
-    },
-    "hard": {
-        "max_colors": 30,
-        "max_size": 1280,
-        "min_region_size": 12,
-        "smooth_radius": 0.25,
-        "max_regions": 1200,
-    },
-}
+PRESETS: Final = MappingProxyType(
+    {
+        "easy": {
+            "max_colors": 15,
+            "max_size": 768,
+            "min_region_size": 40,
+            "smooth_radius": 0.6,
+            "max_regions": 300,
+        },
+        "medium": {
+            "max_colors": 20,
+            "max_size": 1024,
+            "min_region_size": 20,
+            "smooth_radius": 0.4,
+            "max_regions": 700,
+        },
+        "hard": {
+            "max_colors": 30,
+            "max_size": 1280,
+            "min_region_size": 12,
+            "smooth_radius": 0.25,
+            "max_regions": 1200,
+        },
+    }
+)
 
 
 @dataclass(frozen=True)
