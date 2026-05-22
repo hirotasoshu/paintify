@@ -103,7 +103,8 @@ def _handle_diagnostics(
 
 def _print_diagnostics(config: PaintifyConfig, result: GenerationResult) -> None:
     console.print("[cyan]Diagnostics[/cyan]")
-    console.print(f"image_size: {result.document.image_size[0]}x{result.document.image_size[1]}")
+    image_width, image_height = result.document.image_size
+    console.print(f"image_size: {image_width}x{image_height}")
     console.print(f"settings: colors={config.max_colors}, max_regions={config.max_regions}")
     console.print("artifacts: outline.svg, preview.png, palette.json, manifest.json")
 
@@ -127,7 +128,7 @@ def _write_debug_stats(
             "max_size": config.max_size,
             "min_region_size": config.min_region_size,
             "smooth_radius": config.smooth_radius,
-            "palette_file": str(config.palette_file) if config.palette_file is not None else None,
+            "palette_file": None if config.palette_file is None else str(config.palette_file),
             "max_regions": config.max_regions,
             "seed": config.seed,
         },
@@ -136,6 +137,6 @@ def _write_debug_stats(
         "region_count": len(result.regions),
     }
     (debug_dir / "debug-stats.json").write_text(
-        json.dumps(payload, indent=2, sort_keys=True) + "\n",
+        f"{json.dumps(payload, indent=2, sort_keys=True)}\n",
         encoding="utf-8",
     )
