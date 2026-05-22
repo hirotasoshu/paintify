@@ -7,12 +7,14 @@ from paintify.processing.labels import LabelPlacement
 from paintify.processing.palette import PaletteEntry
 from paintify.rendering.artifacts import OutputArtifact
 
+LABEL_FONT_SCALE = 0.25
+
 
 class PngPreviewRenderer:
     artifact_name = "preview.png"
 
     def render(self, config: PaintifyConfig, document: PaintByNumbersDocument) -> OutputArtifact:
-        del config
+        _consume_config(config)
         return OutputArtifact(
             self.artifact_name,
             self._render_png(
@@ -49,9 +51,9 @@ class PngPreviewRenderer:
             cv2.putText(
                 image,
                 text,
-                (placement.x * scale + 1, placement.y * scale + scale - 1),
+                (placement.column * scale + 1, placement.row * scale + scale - 1),
                 cv2.FONT_HERSHEY_SIMPLEX,
-                0.25,
+                LABEL_FONT_SCALE,
                 (0, 0, 0),
                 1,
                 cv2.LINE_AA,
@@ -60,3 +62,9 @@ class PngPreviewRenderer:
         if not success:
             raise ValueError("failed to encode PNG preview")
         return encoded.tobytes()
+
+
+def _consume_config(config: PaintifyConfig) -> None:
+    if str(config.input_path):
+        return
+    raise ValueError("config input path cannot be empty")

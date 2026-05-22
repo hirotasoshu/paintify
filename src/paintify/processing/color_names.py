@@ -1112,6 +1112,8 @@ NAMED_COLORS: tuple[tuple[str, str], ...] = (
     ("xkcd:purple", "#7e1e9c"),
 )
 
+HEX_BASE = 16
+
 
 class ColorNameMatcher:
     def __init__(self, named_colors: tuple[tuple[str, str], ...] = NAMED_COLORS) -> None:
@@ -1130,4 +1132,8 @@ class ColorNameMatcher:
     @staticmethod
     def _hex_to_rgb(value: str) -> tuple[int, int, int]:
         clean = value.removeprefix("#")
-        return (int(clean[0:2], 16), int(clean[2:4], 16), int(clean[4:6], 16))
+        return (
+            int(clean[:2], HEX_BASE),
+            int(clean[2:4], HEX_BASE),
+            int(clean[4:6], HEX_BASE),
+        )

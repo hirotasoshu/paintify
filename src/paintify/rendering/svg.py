@@ -13,7 +13,7 @@ class SvgOutlineRenderer:
     scale = 6
 
     def render(self, config: PaintifyConfig, document: PaintByNumbersDocument) -> OutputArtifact:
-        del config
+        _consume_config(config)
         return OutputArtifact(
             self.artifact_name, self._render_svg(document.region_labels, document.labels)
         )
@@ -56,21 +56,49 @@ class SvgOutlineRenderer:
     @staticmethod
     def _text_element(placement: LabelPlacement) -> str:
         text = escape(str(placement.color_index + 1))
-        return f'<text x="{placement.x + 0.5}" y="{placement.y + 0.5}">{text}</text>'
+        x_position = placement.column + 0.5
+        y_position = placement.row + 0.5
+        return f'<text x="{x_position}" y="{y_position}">{text}</text>'
 
     @staticmethod
     def _boundary_segments(region_labels: np.ndarray) -> list[tuple[int, int, int, int]]:
         height, width = region_labels.shape
         segments: list[tuple[int, int, int, int]] = []
-        for y in range(height):
-            for x in range(width):
-                current = int(region_labels[y, x])
-                if x == 0 or int(region_labels[y, x - 1]) != current:
-                    segments.append((x, y, x, y + 1))
-                if y == 0 or int(region_labels[y - 1, x]) != current:
-                    segments.append((x, y, x + 1, y))
-                if x == width - 1:
-                    segments.append((x + 1, y, x + 1, y + 1))
-                if y == height - 1:
-                    segments.append((x, y + 1, x + 1, y + 1))
+        for row in range(height):
+            for column in range(width):
+                segments.extend(
+                    SvgOutlineRenderer._cell_boundary_segments(
+                        region_labels,
+                        row,
+                        column,
+                        width,
+                        height,
+                    )
+                )
         return segments
+
+    @staticmethod
+    def _cell_boundary_segments(
+        region_labels: np.ndarray,
+        row: int,
+        column: int,
+        width: int,
+        height: int,
+    ) -> list[tuple[int, int, int, int]]:
+        current = int(region_labels[row, column])
+        segments: list[tuple[int, int, int, int]] = []
+        if column == 0 or int(region_labels[row, column - 1]) != current:
+            segments.append((column, row, column, row + 1))
+        if row == 0 or int(region_labels[row - 1, column]) != current:
+            segments.append((column, row, column + 1, row))
+        if column == width - 1:
+            segments.append((column + 1, row, column + 1, row + 1))
+        if row == height - 1:
+            segments.append((column, row + 1, column + 1, row + 1))
+        return segments
+
+
+def _consume_config(config: PaintifyConfig) -> None:
+    if str(config.input_path):
+        return
+    raise ValueError("config input path cannot be empty")

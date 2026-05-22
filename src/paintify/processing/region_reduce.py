@@ -23,18 +23,14 @@ class LocalRegionReducer:
         if max_regions < 1:
             raise ValueError("max_regions must be positive")
 
-        for _ in range(max_iterations):
-            if len(self.active) <= max_regions or len(self.active) <= 1:
-                break
-            if not self._reduce_one():
-                break
-        if len(self.active) > max_regions:
+        _reduce_until(self, max_regions, max_iterations)
+        if _should_reduce(self.active, max_regions):
             raise RuntimeError(
                 f"could not reduce regions to {max_regions} within {max_iterations} iterations"
             )
         return self.region_map.compact()
 
-    def _reduce_one(self) -> bool:
+    def reduce_one(self) -> bool:
         region = self._pop_current_smallest()
         if region is None:
             return False
@@ -79,7 +75,7 @@ class LocalRegionReducer:
         if not affected_regions:
             return []
 
-        bbox = self._affected_bbox(affected_regions)
+        bbox = _affected_bbox(affected_regions)
         local_map = self.region_map.window(bbox)
         affected_mask = np.isin(local_map.region_labels, list(affected_ids))
         if not bool(np.any(affected_mask)):
@@ -99,13 +95,6 @@ class LocalRegionReducer:
         neighbors.discard(region_id)
         neighbors.discard(0)
         return neighbors
-
-    @staticmethod
-    def _affected_bbox(regions: list[Region]) -> tuple[int, int, int, int]:
-        bbox = regions[0].bbox
-        for region in regions[1:]:
-            bbox = RegionMap.union_bboxes(bbox, region.bbox)
-        return bbox
 
     def _remove_active_regions(self, affected_ids: set[int]) -> None:
         for region_id in affected_ids:
@@ -145,31 +134,54 @@ class LocalRegionReducer:
         )
         regions: list[Region] = []
         for component_id in range(1, int(count)):
-            region = self._component_region(labeled, component_id, color_index, bbox, next_id)
+            region = _component_region(labeled, component_id, color_index, bbox, next_id)
             local_regions[labeled == component_id] = region.id
             self.active[region.id] = region
             regions.append(region)
             next_id += 1
         return regions
 
-    @staticmethod
-    def _component_region(
-        labels: np.ndarray,
-        component_id: int,
-        color_index: int,
-        bbox: tuple[int, int, int, int],
-        region_id: int,
-    ) -> Region:
-        x1, y1, _, _ = bbox
-        ys, xs = np.nonzero(labels == component_id)
-        return Region(
-            id=region_id,
-            color_index=color_index,
-            area=int(ys.size),
-            bbox=(
-                int(xs.min()) + x1,
-                int(ys.min()) + y1,
-                int(xs.max()) + x1 + 1,
-                int(ys.max()) + y1 + 1,
-            ),
-        )
+
+def _affected_bbox(regions: list[Region]) -> tuple[int, int, int, int]:
+    bbox = regions[0].bbox
+    for region in regions[1:]:
+        bbox = RegionMap.union_bboxes(bbox, region.bbox)
+    return bbox
+
+
+def _reduce_until(
+    reducer: LocalRegionReducer,
+    max_regions: int,
+    max_iterations: int,
+) -> None:
+    for _ in range(max_iterations):
+        if not _should_reduce(reducer.active, max_regions):
+            return
+        if not reducer.reduce_one():
+            return
+
+
+def _should_reduce(active: dict[int, Region], max_regions: int) -> bool:
+    return len(active) > max_regions and len(active) > 1
+
+
+def _component_region(
+    labels: np.ndarray,
+    component_id: int,
+    color_index: int,
+    bbox: tuple[int, int, int, int],
+    region_id: int,
+) -> Region:
+    x1, y1, _, _ = bbox
+    ys, xs = np.nonzero(labels == component_id)
+    return Region(
+        id=region_id,
+        color_index=color_index,
+        area=int(ys.size),
+        bbox=(
+            int(xs.min()) + x1,
+            int(ys.min()) + y1,
+            int(xs.max()) + x1 + 1,
+            int(ys.max()) + y1 + 1,
+        ),
+    )

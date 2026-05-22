@@ -12,7 +12,11 @@ from paintify.processing.region_table import Region
 
 
 class PaletteInputError(ValueError):
-    pass
+    """Raised when a custom palette cannot be loaded or parsed."""
+
+
+RGB_CHANNEL_MAX = 255.0
+HEX_BASE = 16
 
 
 @dataclass(frozen=True)
@@ -37,6 +41,15 @@ class CustomPalette:
 
     hex_color_length = 6
 
+    @property
+    def color_count(self) -> int:
+        return int(self.rgb.shape[0])
+
+    def snap_lab_colors(self, lab_colors: np.ndarray) -> np.ndarray:
+        palette_lab = rgb_to_lab(self.rgb)
+        distances = np.linalg.norm(lab_colors[:, None, :] - palette_lab[None, :, :], axis=2)
+        return palette_lab[np.argmin(distances, axis=1)]
+
     @classmethod
     def load(cls, path: Path) -> "CustomPalette":
         try:
@@ -50,10 +63,6 @@ class CustomPalette:
             rgb=np.array([cls._hex_to_rgb(color) for color in colors], dtype=np.uint8),
         )
 
-    @property
-    def color_count(self) -> int:
-        return int(self.rgb.shape[0])
-
     @classmethod
     def _read_colors(cls, raw: Any) -> list[str]:
         if not isinstance(raw, dict) or "colors" not in raw:
@@ -65,18 +74,17 @@ class CustomPalette:
             raise PaletteInputError("palette file colors must be hex strings")
         return colors
 
-    def snap_lab_colors(self, lab_colors: np.ndarray) -> np.ndarray:
-        palette_lab = rgb_to_lab(self.rgb)
-        distances = np.linalg.norm(lab_colors[:, None, :] - palette_lab[None, :, :], axis=2)
-        return palette_lab[np.argmin(distances, axis=1)]
-
     @classmethod
     def _hex_to_rgb(cls, value: str) -> tuple[int, int, int]:
         clean = value.removeprefix("#")
         if len(clean) != cls.hex_color_length:
             raise PaletteInputError(f"invalid hex color: {value}")
         try:
-            return (int(clean[0:2], 16), int(clean[2:4], 16), int(clean[4:6], 16))
+            return (
+                int(clean[:2], HEX_BASE),
+                int(clean[2:4], HEX_BASE),
+                int(clean[4:6], HEX_BASE),
+            )
         except ValueError as error:
             raise PaletteInputError(f"invalid hex color: {value}") from error
 
@@ -138,9 +146,8 @@ class CompactingPaletteBuilder:
         ]
         compact_palette = lab_palette[used_indices]
         visual_order = self._visual_order(compact_palette)
-        visual_index_map = {
-            old_index: new_index for new_index, old_index in enumerate(visual_order)
-        }
+        visual_index_map = dict(enumerate(visual_order))
+        visual_index_map = {value: key for key, value in visual_index_map.items()}
         visual_labels = np.zeros_like(compact_labels, dtype=np.int32)
         for old_index, new_index in visual_index_map.items():
             visual_labels[compact_labels == old_index] = new_index
@@ -160,8 +167,8 @@ class CompactingPaletteBuilder:
 
     @staticmethod
     def _visual_sort_key(rgb: np.ndarray) -> tuple[float, float, float]:
-        red = int(rgb[0]) / 255.0
-        green = int(rgb[1]) / 255.0
-        blue = int(rgb[2]) / 255.0
+        red = int(rgb[0]) / RGB_CHANNEL_MAX
+        green = int(rgb[1]) / RGB_CHANNEL_MAX
+        blue = int(rgb[2]) / RGB_CHANNEL_MAX
         hue, lightness, saturation = colorsys.rgb_to_hls(red, green, blue)
         return hue, lightness, saturation

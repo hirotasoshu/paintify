@@ -13,7 +13,7 @@ class PaletteJsonRenderer:
     artifact_name = "palette.json"
 
     def render(self, config: PaintifyConfig, document: PaintByNumbersDocument) -> OutputArtifact:
-        del config
+        _consume_config(config)
         return OutputArtifact(self.artifact_name, self._serialize_palette(document.palette))
 
     def _serialize_palette(self, palette: list[PaletteEntry]) -> str:
@@ -21,7 +21,7 @@ class PaletteJsonRenderer:
             {"index": entry.index, "hex": entry.hex, "rgb": list(entry.rgb), "name": entry.name}
             for entry in palette
         ]
-        return json.dumps(data, indent=2) + "\n"
+        return f"{json.dumps(data, indent=2)}\n"
 
 
 class ManifestJsonRenderer:
@@ -64,9 +64,7 @@ class ManifestJsonRenderer:
                 "max_size": config.max_size,
                 "min_region_size": config.min_region_size,
                 "smooth_radius": config.smooth_radius,
-                "palette_file": str(config.palette_file)
-                if config.palette_file is not None
-                else None,
+                "palette_file": None if config.palette_file is None else str(config.palette_file),
                 "max_regions": config.max_regions,
             },
             "image_size": {"width": image_size[0], "height": image_size[1]},
@@ -86,8 +84,17 @@ class ManifestJsonRenderer:
                     "palette_index": region.color_index + 1,
                     "area": region.area,
                     "bbox": list(region.bbox),
-                    "label": {"x": label_map[region.id].x, "y": label_map[region.id].y},
+                    "label": {
+                        "x": label_map[region.id].column,
+                        "y": label_map[region.id].row,
+                    },
                 }
                 for region in regions
             ],
         }
+
+
+def _consume_config(config: PaintifyConfig) -> None:
+    if str(config.input_path):
+        return
+    raise ValueError("config input path cannot be empty")
