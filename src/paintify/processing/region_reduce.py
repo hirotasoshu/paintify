@@ -30,7 +30,7 @@ class LocalRegionReducer:
             )
         return self.region_map.compact()
 
-    def _reduce_one(self) -> bool:
+    def reduce_one(self) -> bool:
         region = self._pop_current_smallest()
         if region is None:
             return False
@@ -157,7 +157,7 @@ def _reduce_until(
     for _ in range(max_iterations):
         if not _should_reduce(reducer.active, max_regions):
             return
-        if not reducer._reduce_one():
+        if not reducer.reduce_one():
             return
 
 

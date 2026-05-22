@@ -16,11 +16,11 @@ class LabelPlacement:
     row: int
 
     @property
-    def x(self) -> int:  # noqa: WPS111 - public artifact coordinates use x/y.
+    def x(self) -> int:
         return self.column
 
     @property
-    def y(self) -> int:  # noqa: WPS111 - public artifact coordinates use x/y.
+    def y(self) -> int:
         return self.row
 
 

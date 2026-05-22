@@ -12,7 +12,8 @@ from paintify.rendering.artifacts import OutputArtifact
 class PaletteJsonRenderer:
     artifact_name = "palette.json"
 
-    def render(self, _config: PaintifyConfig, document: PaintByNumbersDocument) -> OutputArtifact:
+    def render(self, config: PaintifyConfig, document: PaintByNumbersDocument) -> OutputArtifact:
+        _consume_config(config)
         return OutputArtifact(self.artifact_name, self._serialize_palette(document.palette))
 
     def _serialize_palette(self, palette: list[PaletteEntry]) -> str:
@@ -91,3 +92,9 @@ class ManifestJsonRenderer:
                 for region in regions
             ],
         }
+
+
+def _consume_config(config: PaintifyConfig) -> None:
+    if str(config.input_path):
+        return
+    raise ValueError("config input path cannot be empty")

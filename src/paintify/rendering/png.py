@@ -13,7 +13,8 @@ LABEL_FONT_SCALE = 0.25
 class PngPreviewRenderer:
     artifact_name = "preview.png"
 
-    def render(self, _config: PaintifyConfig, document: PaintByNumbersDocument) -> OutputArtifact:
+    def render(self, config: PaintifyConfig, document: PaintByNumbersDocument) -> OutputArtifact:
+        _consume_config(config)
         return OutputArtifact(
             self.artifact_name,
             self._render_png(
@@ -61,3 +62,9 @@ class PngPreviewRenderer:
         if not success:
             raise ValueError("failed to encode PNG preview")
         return encoded.tobytes()
+
+
+def _consume_config(config: PaintifyConfig) -> None:
+    if str(config.input_path):
+        return
+    raise ValueError("config input path cannot be empty")

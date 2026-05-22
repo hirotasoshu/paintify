@@ -12,7 +12,8 @@ class SvgOutlineRenderer:
     artifact_name = "outline.svg"
     scale = 6
 
-    def render(self, _config: PaintifyConfig, document: PaintByNumbersDocument) -> OutputArtifact:
+    def render(self, config: PaintifyConfig, document: PaintByNumbersDocument) -> OutputArtifact:
+        _consume_config(config)
         return OutputArtifact(
             self.artifact_name, self._render_svg(document.region_labels, document.labels)
         )
@@ -95,3 +96,9 @@ class SvgOutlineRenderer:
         if row == height - 1:
             segments.append((column, row + 1, column + 1, row + 1))
         return segments
+
+
+def _consume_config(config: PaintifyConfig) -> None:
+    if str(config.input_path):
+        return
+    raise ValueError("config input path cannot be empty")
