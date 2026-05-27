@@ -4,7 +4,7 @@ build-backend = "uv_build"
 
 [project]
 name = "paintify"
-version = "0.3.0"
+version = "0.3.1"
 description = "Generate paint-by-numbers artifacts from an input image."
 readme = "README.md"
 license = "MIT"
@@ -83,12 +83,7 @@ ignore = [
 "src/paintify/cli/main.py" = ["B008", "FBT003", "PLR0913"]
 "src/paintify/pipeline.py" = ["PLR0913"]
 "src/paintify/processing/region_table.py" = ["PLR0913"]
-"tests/**/*.py" = [
-  "D102",
-  "D103",
-  "PLR2004",
-  "S101",
-]
+"tests/**/*.py" = ["D102", "D103", "PLR2004", "S101"]
 
 [tool.ty.environment]
 python-version = "3.12"
